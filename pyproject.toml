@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blendless"
+version = "0.3.0"
+description = "Blender for AI agents: build, import, texture, animate and export 3D models (GLB/OBJ/STL, Unity/Godot/Unreal) in code, with a live MCP server that returns rendered images."
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+dependencies = ["numpy", "pillow"]
+keywords = ["3d", "mcp", "ai-agents", "gltf", "glb", "procedural", "game-assets", "claude", "codex"]
+
+[project.urls]
+Homepage = "https://github.com/Magasah/blendess"
+
+[project.scripts]
+blendless = "blendless.__main__:main"
+blendless-mcp = "blendless.mcp:main"
+
+[tool.setuptools]
+packages = ["blendless"]
+
+[tool.setuptools.package-data]
+blendless = ["AGENTS.md", "skill/*.md"]

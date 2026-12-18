@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "blendless": {
+      "command": "python",
+      "args": ["-m", "blendless.mcp"]
+    }
+  }
+}

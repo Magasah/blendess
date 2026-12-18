@@ -1,0 +1,47 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>blendless viewer</title>
+<style>body{margin:0;font:14px system-ui;background:#1e1f24;color:#ddd}#bar{position:fixed;top:0;left:0;right:0;padding:8px;background:#0008;z-index:2}
+select,input{font:inherit}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<div id="bar">blendless viewer: <select id="sel"></select> or drop a .glb file here &nbsp; <span id="info"></span></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const qs = new URLSearchParams(location.search);
+const files = ['examples/house.glb','examples/character.glb','examples/rocket.glb','examples/tree.glb','examples/car.glb','examples/sword.glb','examples/stele_dushanbe.glb'];
+const watchFile = qs.get('watch') || qs.get('file');
+if (watchFile && !files.includes(watchFile)) files.unshift(watchFile);
+let mixer = null; const clock = new THREE.Clock(); let keepCam = false;
+const r = new THREE.WebGLRenderer({antialias:true}); r.setSize(innerWidth, innerHeight); r.setPixelRatio(devicePixelRatio);
+r.toneMapping = THREE.ACESFilmicToneMapping; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2a2c33);
+scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+const cam = new THREE.PerspectiveCamera(40, innerWidth/innerHeight, 0.01, 1000);
+const ctl = new OrbitControls(cam, r.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.0));
+const grid = new THREE.GridHelper(20, 40, 0x666666, 0x444444); scene.add(grid);
+let current = null; const loader = new GLTFLoader();
+function show(gltf){ if(current) scene.remove(current); current = gltf.scene; scene.add(current);
+  const box = new THREE.Box3().setFromObject(current), s = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const d = Math.max(s.x,s.y,s.z)*1.8; if(!keepCam){ cam.position.set(c.x+d*0.7, c.y+d*0.5, c.z+d); ctl.target.copy(c); ctl.update(); }
+  keepCam = false; mixer = null;
+  if (gltf.animations && gltf.animations.length){ mixer = new THREE.AnimationMixer(current); gltf.animations.forEach(a=>mixer.clipAction(a).play()); }
+  let tris=0; current.traverse(o=>{ if(o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count)/3; });
+  document.getElementById('info').textContent = `meshes: ${gltf.scene.children.length}  tris: ${tris}  size: ${s.x.toFixed(2)} x ${s.y.toFixed(2)} x ${s.z.toFixed(2)} m`;
+  window.__loaded = {meshes: gltf.scene.children.length, tris, size:[s.x,s.y,s.z]}; }
+const sel = document.getElementById('sel'); files.forEach(f=>sel.add(new Option(f,f)));
+sel.onchange = ()=> loader.load(sel.value, show, undefined, e=>{document.getElementById('info').textContent='ERROR '+e; window.__loaded={error:String(e)};});
+if (watchFile) sel.value = watchFile;
+sel.onchange();
+if (watchFile){ let last = null; setInterval(async ()=>{ try{ const r = await fetch(watchFile, {method:'HEAD', cache:'no-store'});
+  const lm = r.headers.get('Last-Modified') + r.headers.get('Content-Length');
+  if (last && lm !== last){ keepCam = true; loader.load(watchFile + '?t=' + Date.now(), show); } last = lm; }catch(e){} }, 1000); }
+addEventListener('dragover', e=>e.preventDefault());
+addEventListener('drop', e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; f.arrayBuffer().then(b=>loader.parse(b,'',show)); });
+addEventListener('resize', ()=>{ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); r.setSize(innerWidth,innerHeight); });
+window.__viewer = { scene, get mixer(){ return mixer; }, get model(){ return current; } };
+(function loop(){ requestAnimationFrame(loop); if (mixer) mixer.update(clock.getDelta()); else clock.getDelta(); r.render(scene, cam); })();
+</script></body></html>
